@@ -1,35 +1,26 @@
-import Web3 from "web3";
+import { ethers } from "ethers";
 import { Resolution } from "@unstoppabledomains/resolution";
+
+// ENS Universal Resolver, the canonical entry point for ENSv1 and ENSv2
+const UNIVERSAL_RESOLVER_ADDRESS = "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe";
+const ETH_COIN_TYPE = 60;
 
 let contract;
 const CONTRACT_ABI = [
-  {
-    inputs: [{ internalType: "contract ENS", name: "_ens", type: "address" }],
-    stateMutability: "nonpayable",
-    type: "constructor",
-  },
-  {
-    inputs: [
-      { internalType: "address[]", name: "addresses", type: "address[]" },
-    ],
-    name: "getNames",
-    outputs: [{ internalType: "string[]", name: "r", type: "string[]" }],
-    stateMutability: "view",
-    type: "function",
-  },
+  "function reverse(bytes lookupAddress, uint256 coinType) view returns (string primary, address resolver, address reverseResolver)",
 ];
 
 function getContract() {
   if (!contract) {
-    const web3 = new Web3(
-      new Web3.providers.HttpProvider(
-        `https://mainnet.infura.io/v3/${process.env.REACT_APP_INFURA_ID}`
-      )
+    const provider = new ethers.providers.StaticJsonRpcProvider(
+      `https://mainnet.infura.io/v3/${process.env.REACT_APP_INFURA_ID}`,
+      1
     );
 
-    contract = new web3.eth.Contract(
+    contract = new ethers.Contract(
+      UNIVERSAL_RESOLVER_ADDRESS,
       CONTRACT_ABI,
-      "0x3671aE578E63FdF66ad4F3E12CC0c0d71Ac7510C"
+      provider
     );
   }
 
@@ -37,9 +28,18 @@ function getContract() {
 }
 
 export const getENSName = async (address) => {
-  const ReverseRecords = getContract();
-  const name = await ReverseRecords.methods.getNames([address]).call();
-  if (name && name[0] && name[0] !== "") return name[0];
+  const universalResolver = getContract();
+  try {
+    const { primary } = await universalResolver.reverse(
+      address,
+      ETH_COIN_TYPE,
+      { ccipReadEnabled: true }
+    );
+    if (primary) return primary;
+  } catch (e) {
+    // also reverts if the name does not resolve back to the address
+    console.warn(`Failed to get ENS name for ${address}`);
+  }
 };
 
 export const reverseUnstoppabledomainsAddress = async (address) => {
