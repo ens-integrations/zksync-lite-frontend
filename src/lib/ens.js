@@ -37,8 +37,8 @@ export const getENSName = async (address) => {
     );
     if (primary) return primary;
   } catch (e) {
-    // reverts if the name does not resolve back to the address
-    if (e.code !== ethers.errors.CALL_EXCEPTION) throw e;
+    // also reverts if the name does not resolve back to the address
+    console.warn(`Failed to get ENS name for ${address}`);
   }
 };
 
